@@ -1,0 +1,28 @@
+<div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center" [formGroup]="form">
+
+  <div class="relative flex-1 max-w-sm">
+    <input
+      formControlName="name"
+      type="text"
+      placeholder="Buscar producto..."
+      aria-label="Buscar producto"
+      class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+    />
+    <svg class="absolute left-3 top-2.5 h-4 w-4 text-gray-400 pointer-events-none"
+        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+    </svg>
+  </div>
+
+  <label class="flex items-center gap-2 cursor-pointer select-none">
+    <input
+      formControlName="onlyAvailable"
+      type="checkbox"
+      aria-label="Mostrar solo productos disponibles"
+      class="w-4 h-4 accent-blue-600 cursor-pointer"
+    />
+    <span class="text-sm text-gray-700">Solo disponibles</span>
+  </label>
+
+</div>

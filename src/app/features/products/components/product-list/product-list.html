@@ -1,0 +1,23 @@
+<div class="overflow-x-auto rounded-lg border border-gray-200">
+  <table class="w-full text-sm text-left">
+    <thead class="bg-gray-50 text-gray-600 uppercase text-xs tracking-wider">
+      <tr>
+        <th class="px-4 py-3">Nombre</th>
+        <th class="px-4 py-3">Categoría</th>
+        <th class="px-4 py-3">Precio</th>
+        <th class="px-4 py-3">Estado</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      @for (product of products(); track product.id) {
+        <tr app-product-item [product]="product" class="hover:bg-gray-50 transition-colors"></tr>
+      } @empty {
+        <tr>
+          <td colspan="4" class="px-4 py-10 text-center text-gray-400">
+            No se encontraron productos
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
