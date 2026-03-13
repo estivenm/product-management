@@ -1,59 +1,172 @@
-# ProductManagement
+# Product Management
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.2.
+Aplicación de gestión de productos construida con Angular 21,
+Signals y TailwindCSS.
 
-## Development server
+## Stack
 
-To start a local development server, run:
+- Angular 21 (standalone components, new control flow)
+- Signals para manejo de estado
+- Zod para validación de respuestas
+- Vitest como test runner
+- TailwindCSS
 
-```bash
-ng serve
+## Estructura
+
+Toda la funcionalidad vive dentro de `src/app/features/products/`
+organizada por responsabilidad:
+```
+products/
+├── models/       # interfaz, DTO, mapper y validación con Zod
+├── services/     # llamada HTTP (mock con delay)
+├── state/        # store con Signals
+├── components/   # filters, list, item, counter
+├── pages/        # ProductPageComponent (orquestador)
+└── mocks/        # datos de prueba
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Se eligió esta estructura porque cada feature queda autocontenida.
+Si mañana hay que extraer productos como microfrontend o
+simplemente borrar el feature, todo está en una sola carpeta
+sin dejar residuos en `core/` o `shared/`.
 
-## Code scaffolding
+Los imports usan path aliases en `tsconfig.json`
+(`@products/models/*`, `@products/state/*`, etc.)
+en lugar de barrel files.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Componentes
 
-```bash
-ng generate component component-name
+Se usó el patrón Smart / Dumb.
+Solo `ProductPageComponent` conoce el store;
+los demás reciben datos por `input()` y emiten cambios
+por `output()`.
+
+| Componente | Tipo | Qué hace |
+|---|---|---|
+| `ProductPageComponent` | Smart | Inyecta el store y conecta los eventos con el estado |
+| `ProductFiltersComponent` | Dumb | Input de búsqueda + checkbox de disponibilidad |
+| `ProductListComponent` | Dumb | Itera y renderiza la tabla |
+| `ProductItemComponent` | Dumb | Una fila de la tabla (selector de atributo sobre `<tr>`) |
+| `ProductCounterComponent` | Dumb | Muestra "X de Y productos" |
+
+El store se provee en `ProductPageComponent` con `providers: [ProductStore]`,
+no en root. Así el estado se limpia al salir de la ruta.
+
+`ProductItemComponent` usa selector de atributo (`[app-product-item]`)
+para aplicarse directo sobre `<tr>` sin romper la semántica de la tabla.
+
+## Estado con Signals
+
+El store tiene tres signals base y dos derivados:
+```typescript
+// Fuentes de verdad
+private readonly _products      = toSignal(inject(ProductService).getProducts(), { initialValue: [] });
+private readonly _nameFilter    = signal('');
+private readonly _onlyAvailable = signal(false);
+
+// Derivados
+readonly filteredProducts = computed(() => ...);
+readonly resultCount      = computed(() => this.filteredProducts().length);
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+`toSignal()` convierte el Observable del servicio en un signal.
+Los `computed()` se recalculan solo cuando cambian sus dependencias.
+Los signals de escritura se exponen como `asReadonly()` para forzar
+que las mutaciones pasen por los métodos del store.
 
-```bash
-ng generate --help
+## Rendimiento
+
+- `OnPush` en todos los componentes.
+- `debounceTime(300)` + `distinctUntilChanged()` en el filtro de nombre
+  para no recalcular en cada tecla.
+- `takeUntilDestroyed()` para limpiar la suscripción sin `ngOnDestroy`.
+- `track product.id` en `@for` para reutilizar nodos DOM.
+
+Si la lista creciera a miles de productos, el siguiente paso sería
+virtual scrolling con `@angular/cdk/scrolling` para renderizar
+solo las filas visibles.
+
+## Validación y capa de datos
+
+La API responde en `snake_case`; el dominio trabaja en `camelCase`.
+Un mapper se encarga de la conversión:
+```
+ProductDto { is_available } → productMapper.fromDto() → Product { available }
 ```
 
-## Building
+La respuesta se valida con Zod antes de mapear.
+El servicio tiene la llamada HTTP preparada para cambiar
+el mock por una API real sin tocar el store ni los componentes.
 
-To build the project run:
+## Testing
 
-```bash
-ng build
+Se usa Vitest con `@angular/build:unit-test`.
+
+**Store** — se mockea el servicio con `of(MOCK)` para aislar
+la lógica de filtrado:
+```typescript
+it('should filter by name', () => {
+  store.setNameFilter('laptop');
+
+  expect(store.filteredProducts().every(p =>
+    p.name.toLowerCase().includes('laptop')
+  )).toBe(true);
+});
+
+it('should combine both filters', () => {
+  store.setNameFilter('laptop');
+  store.setOnlyAvailable(true);
+
+  const results = store.filteredProducts();
+  expect(results.every(p =>
+    p.name.toLowerCase().includes('laptop') && p.available
+  )).toBe(true);
+});
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+**Componente (counter)** — se prueba como caja negra
+usando `data-testid` para no acoplarse a clases CSS:
+```typescript
+it('should display the correct count', () => {
+  fixture.componentRef.setInput('filtered', 5);
+  fixture.componentRef.setInput('total', 15);
+  fixture.detectChanges();
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
+  const el = fixture.nativeElement.querySelector('[data-testid="count"]');
+  expect(el.textContent).toContain('5');
+  expect(el.textContent).toContain('15');
+});
 ```
 
-## Running end-to-end tests
+## Microfrontends (conceptual)
 
-For end-to-end (e2e) testing, run:
+Si esta funcionalidad formara parte de una arquitectura
+de microfrontends con un MFE de productos, uno de carrito
+y uno de perfil:
 
+**Integración**: se usaría `@angular-architects/module-federation`
+con Webpack 5. Cada MFE expone sus rutas como remote
+y el shell las carga dinámicamente con `loadRemoteModule()`.
+
+**Despliegue**: cada MFE tiene su propio repo y pipeline CI/CD.
+Los bundles se publican en rutas independientes del CDN.
+El shell apunta a los `remoteEntry.js` de cada MFE,
+así que un equipo puede desplegar sin afectar a los demás.
+
+**Comunicación entre MFEs**: Custom Events del DOM para
+eventos simples (ej: productos dispara `addToCart`, carrito escucha).
+Para estado compartido como la sesión del usuario,
+un paquete npm común con un servicio singleton.
+
+**Por qué esta feature está preparada**:
+lazy loading por rutas, estado encapsulado a nivel de componente
+(no en root), sin dependencias cruzadas con otros features,
+y path aliases que se actualizan fácilmente al extraer.
+
+## Cómo ejecutar
 ```bash
-ng e2e
+npm install
+npm start       # http://localhost:4200
+npm test
+npm run build
 ```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
