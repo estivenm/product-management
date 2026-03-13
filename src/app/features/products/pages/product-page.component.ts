@@ -8,9 +8,21 @@ import { ProductCounterComponent } from '@products/components/product-counter/pr
   selector: 'app-product-page',
   standalone: true,
   imports: [ProductFiltersComponent, ProductListComponent, ProductCounterComponent],
+  providers: [ProductStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-page.component.html',
 })
 export class ProductPageComponent {
-  protected readonly store = inject(ProductStore);
+  private readonly store = inject(ProductStore);
+
+  readonly filteredProducts = this.store.filteredProducts;
+  readonly resultCount = this.store.resultCount;
+
+  onNameChange(name: string): void {
+    this.store.setNameFilter(name);
+  }
+
+  onAvailableChange(available: boolean): void {
+    this.store.setOnlyAvailable(available);
+  }
 }

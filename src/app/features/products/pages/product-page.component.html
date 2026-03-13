@@ -3,12 +3,12 @@
 
   <div class="space-y-4">
     <app-product-filters
-      (nameChange)="store.setNameFilter($event)"
-      (availableChange)="store.setOnlyAvailable($event)"
+      (nameChange)="onNameChange($event)"
+      (availableChange)="onAvailableChange($event)"
     />
 
-    <app-product-counter [count]="store.resultCount()" />
+    <app-product-counter [count]="resultCount()" />
 
-    <app-product-list [products]="store.filteredProducts()" />
+    <app-product-list [products]="filteredProducts()" />
   </div>
 </div>
